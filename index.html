@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Juegodecaniquitas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(1200px 700px at 50% -10%, #2b3a67 0%, #141b33 55%, #0b0f20 100%);
+    color: #fff; min-height: 100vh; padding: 18px 12px 30px;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  h1 { font-size: clamp(28px, 5vw, 44px); letter-spacing: 1px; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  h1 .dot { color: #ffd23f; }
+  .sub { color: #b9c4e8; margin-top: -8px; text-align: center; }
+  .panel {
+    width: min(980px, 100%); background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.14); border-radius: 18px;
+    padding: 14px; backdrop-filter: blur(4px);
+  }
+  .hud { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip {
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 999px; padding: 6px 14px; font-size: 15px; white-space: nowrap;
+  }
+  .chip b { color: #ffd23f; }
+  .modes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer; border: none; border-radius: 999px;
+    padding: 10px 22px; font-weight: 700; color: #141b33; background: #ffd23f;
+    box-shadow: 0 4px 0 rgba(0,0,0,.35); transition: transform .08s;
+  }
+  button:hover { transform: translateY(-1px); }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  button.ghost { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); }
+  button.activo { background: #3ddc84; }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  #lienzoWrap { position: relative; width: min(980px, 100%); }
+  canvas {
+    width: 100%; height: auto; display: block; border-radius: 18px;
+    border: 1px solid rgba(255,255,255,.18); touch-action: none;
+    background: linear-gradient(160deg, #7a5230, #5d3d22 60%, #4a2f18);
+    box-shadow: 0 18px 40px rgba(0,0,0,.45);
+  }
+  #mensaje {
+    min-height: 30px; text-align: center; font-size: clamp(16px, 2.6vw, 21px); font-weight: 700;
+  }
+  .ayuda { color: #b9c4e8; text-align: center; font-size: 14px; line-height: 1.55; }
+  /* Pantalla de elección inicial */
+  #eleccion {
+    position: fixed; inset: 0; z-index: 10; display: none;
+    background: radial-gradient(900px 600px at 50% 20%, #2b3a67 0%, #0b0f20 70%);
+    flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; padding: 24px; text-align: center;
+  }
+  #eleccion.visible { display: flex; }
+  #eleccion h2 { font-size: clamp(26px, 5vw, 40px); }
+  #eleccion p { color: #b9c4e8; max-width: 520px; line-height: 1.5; }
+  .opciones { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  .canicaOpcion {
+    background: none; box-shadow: none; padding: 10px; border-radius: 24px;
+    display: flex; flex-direction: column; align-items: center; gap: 10px; color: #fff;
+  }
+  .canicaOpcion:hover { background: rgba(255,255,255,.08); transform: translateY(-4px); }
+  .bola {
+    width: 110px; height: 110px; border-radius: 50%; position: relative;
+    box-shadow: inset -14px -18px 30px rgba(0,0,0,.45), 0 14px 24px rgba(0,0,0,.5);
+  }
+  .bola::after {
+    content: ""; position: absolute; left: 18%; top: 12%; width: 34%; height: 24%;
+    border-radius: 50%; background: rgba(255,255,255,.85); filter: blur(2px);
+    transform: rotate(-24deg);
+  }
+  .bola.azul  { background: radial-gradient(circle at 35% 30%, #9fd8ff, #1e90ff 55%, #0b4f9e); }
+  .bola.roja  { background: radial-gradient(circle at 35% 30%, #ffb3ab, #ff3b30 55%, #9e140b); }
+  .bola.verde { background: radial-gradient(circle at 35% 30%, #b8ffd0, #22c55e 55%, #0c6b31); }
+  .canicaOpcion span { font-size: 19px; font-weight: 800; }
+  .oculto { display: none !important; }
+  #vistaJuego { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+  #libro { width: min(980px, 100%); display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  #libro h2 { font-size: clamp(24px, 4vw, 36px); }
+  .rejilla {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px; width: 100%;
+  }
+  .tarjeta {
+    background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.14);
+    border-radius: 18px; padding: 14px 10px; color: #fff; box-shadow: none;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .tarjeta:hover { border-color: #ffd23f; transform: translateY(-3px); }
+  .tarjeta.equipada { border-color: #3ddc84; background: rgba(61,220,132,.14); }
+  .tarjeta.bloqueada { opacity: .45; filter: grayscale(1); }
+  .tarjeta .nombre { font-weight: 800; font-size: 16px; }
+  .tarjeta .cantidad { color: #ffd23f; font-weight: 700; }
+  .tarjeta .sello { font-size: 12px; font-weight: 800; color: #3ddc84; }
+  #detalle {
+    width: 100%; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 18px; padding: 18px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+  }
+  #detalle .info { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 7px; }
+  #detalle h3 { font-size: 26px; }
+  #detalle p { color: #cfd8f5; line-height: 1.5; }
+  #btnEquipar { font-size: 18px; padding: 12px 30px; }
+</style>
+</head>
+<body>
+
+<div id="eleccion">
+  <h2>🔮 Escoge tu canica</h2>
+  <p>Solo puedes escoger <b>1</b>. Esa será tu tiradora para siempre
+     (bueno, hasta que borres tu progreso). En cuanto la escojas,
+     entras directo al modo clásico a tirar y coleccionar.</p>
+  <div class="opciones">
+    <button class="canicaOpcion" data-color="azul"><div class="bola azul"></div><span>Azul</span></button>
+    <button class="canicaOpcion" data-color="roja"><div class="bola roja"></div><span>Roja</span></button>
+    <button class="canicaOpcion" data-color="verde"><div class="bola verde"></div><span>Verde</span></button>
+  </div>
+</div>
+
+<h1>🔮 Juegodecaniquitas<span class="dot">.</span></h1>
+<p class="sub">Saca canicas del círculo y colecciona MUCHAS: 1,000, 100,000... hasta 999,999,999. Y sobrevive a Vive o muere.</p>
+
+<div id="vistaJuego">
+<div class="panel hud" id="hud"></div>
+
+<div class="modes">
+  <button id="btnClasico" class="activo">⭕ Modo clásico</button>
+  <button id="btnVive" class="ghost">💀 Vive o muere</button>
+  <button id="btnLibro" class="ghost">📖 Libro de canicas</button>
+  <button id="btnBorrar" class="ghost">🗑️ Borrar progreso</button>
+</div>
+
+<div id="lienzoWrap"><canvas id="lienzo" width="960" height="620"></canvas></div>
+
+<div id="mensaje"></div>
+
+<div class="modes" id="accionesVive">
+  <button id="btnAgarrar" class="oculto">✋ Agarrar una al azar</button>
+  <button id="btnReiniciarVive" class="ghost oculto">🔁 Otra partida</button>
+</div>
+
+<p class="ayuda" id="ayuda">
+  <b>Modo clásico:</b> jala desde tu canica como resortera y suelta para tirar.
+  Las canicas que salgan del círculo son tuyas. Meteorito vale 5 puntos,
+  aurora boreal vale 25. Tu tiradora siempre regresa contigo. Vive o muere se desbloquea al juntar 80 canicas.
+</p>
+</div>
+
+<section id="libro" class="oculto">
+  <h2>📖 Libro de canicas</h2>
+  <p class="sub">Todas tus canicas. Toca una para ver su info y equiparla como tu tiradora.</p>
+  <div class="rejilla" id="rejilla"></div>
+  <div id="detalle" class="oculto"></div>
+  <button id="btnVolver">⬅️ Volver al juego</button>
+</section>
+
+<script>
+"use strict";
+const lienzo = document.getElementById("lienzo");
+const ctx = lienzo.getContext("2d");
+const W = 960, H = 620;
+const CIRCULO = { x: 480, y: 278, r: 178 };
+const INICIO_TIRADORA = { x: 480, y: 548 };
+const LIMITE_COLECCION = 999999999;
+const MINIMO_VIVE_O_MUERE = 80;
+
+const COLORES_TIRADORA = {
+  azul:  { claro: "#9fd8ff", base: "#1e90ff", oscuro: "#0b4f9e", nombre: "azul" },
+  roja:  { claro: "#ffb3ab", base: "#ff3b30", oscuro: "#9e140b", nombre: "roja" },
+  verde: { claro: "#b8ffd0", base: "#22c55e", oscuro: "#0c6b31", nombre: "verde" }
+};
+const INFO_TIPOS = {
+  comun:    { rareza: "Común · sale 48 de cada 100", color: "#ffcf3f",
+              desc: "La canica de siempre. Ni muy grande ni muy chica, perfecta para empezar tu colección." },
+  especial: { rareza: "Especial · sale 20 de cada 100", color: "#ff7ab6",
+              desc: "Con raya dorada. Vale el triple que una común y se ve elegante en el círculo." },
+  rapida:   { rareza: "Rápida · sale 14 de cada 100", color: "#19c8e8",
+              desc: "Chiquita, ligera y con rayito. Al chocar sale DISPARADA con velocidad extra: puede sacar a varias en cadena... o regresarse al círculo. Caos puro." },
+  meteorito:{ rareza: "Rara · sale 8 de cada 100", color: "#3a3f5c",
+              desc: "Oscura y con brillos, como un pedazo de estrella. En la vida real Dylan tiene 3." },
+  onix:     { rareza: "Muy rara · sale 3 de cada 100", color: "#1a1a1a",
+              desc: "Negra con raya amarilla. La favorita de Dylan en la vida real, la original." },
+  calota:   { rareza: "Muy rara · sale 4 de cada 100", color: "#ff8a3d",
+              desc: "¡LA CALOTA! El bolón gigante y pesadísimo con corona. Cuesta mucho sacarla del círculo, pero si la equipas como tiradora, arrasa con todo." },
+  canon:    { rareza: "Legendaria · sale 1 o 2 de cada 100", color: "#b9c0cc",
+              desc: "Bola de cañón plateada y pesada. En Vive o muere murió en el primer grupo... sin inmunidad para nadie." },
+  aurora:   { rareza: "Legendaria · sale 1 o 2 de cada 100", color: "#3fe0c5",
+              desc: "Aurora boreal: brilla verde, azul y morado como el cielo del norte. La que Dylan todavía no tiene en la vida real." }
+};
+const PALETA = ["#ffcf3f","#ff7ab6","#7c5cff","#ff8a3d","#3fd0ff","#f2f2f2","#ff5d5d","#59e39a"];
+const TIPOS = {
+  comun:    { puntos: 1,  etiqueta: "común",        radio: 14, masa: 1 },
+  especial: { puntos: 3,  etiqueta: "especial",     radio: 14, masa: 1 },
+  rapida:   { puntos: 4,  etiqueta: "rápida ⚡",     radio: 11, masa: 0.55 },
+  meteorito:{ puntos: 5,  etiqueta: "meteorito",    radio: 14, masa: 1.1 },
+  onix:     { puntos: 8,  etiqueta: "ónix 🖤💛",     radio: 14, masa: 1.2 },
+  calota:   { puntos: 10, etiqueta: "CALOTA",       radio: 27, masa: 3.4 },
+  canon:    { puntos: 15, etiqueta: "bola de cañón",radio: 22, masa: 2.8 },
+  aurora:   { puntos: 25, etiqueta: "aurora boreal",radio: 15, masa: 1 }
+};
+
+// ---------- Estado guardado ----------
+let guardado = null;
+try { guardado = JSON.parse(localStorage.getItem("canicas-progreso") || "null"); } catch (e) { guardado = null; }
+const estado = {
+  color: guardado?.color || null,
+  coleccion: Object.assign({ comun:0, especial:0, rapida:0, meteorito:0, onix:0, calota:0, canon:0, aurora:0 }, guardado?.coleccion || {}),
+  puntos: guardado?.puntos || 0,
+  ronda: guardado?.ronda || 1,
+  mejorRonda: guardado?.mejorRonda || 0,
+  viveDesbloqueado: guardado?.viveDesbloqueado || false,
+  equipada: guardado?.equipada || null  // null = tu canica inicial; o el tipo equipado
+};
+function guardar() {
+  try { localStorage.setItem("canicas-progreso", JSON.stringify(estado)); } catch (e) {}
+}
+const totalColeccion = () => Object.values(estado.coleccion).reduce((a, b) => a + b, 0);
+const fmt = n => n.toLocaleString("es-MX");
+// Cada 4 rondas, cada canica que sacas vale el doble en tu coleccion:
+// ronda 1-4 x1, 5-8 x2, 9-12 x4, 13-16 x8... asi si se llega a millones.
+const multiplicador = () => Math.pow(2, Math.floor((estado.ronda - 1) / 4));
+
+// ---------- Sonido ----------
+let audio = null;
+function pop(frecuencia = 520, volumen = 0.12) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "sine"; o.frequency.value = frecuencia;
+    g.gain.setValueAtTime(volumen, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.12);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.13);
+  } catch (e) {}
+}
+
+// ---------- Modo clásico ----------
+let modo = "clasico";
+let canicas = [];        // las del círculo
+let tiradora = null;
+let tiros = 0, fase = "apuntando"; // apuntando | moviendo | finRonda
+let arrastre = null, quietoDesde = 0, ultimoTiro = null;
+
+function tipoAlAzar() {
+  const r = Math.random();
+  if (r < 0.015) return "aurora";    // 1.5% la legendaria
+  if (r < 0.03)  return "canon";     // 1.5% bola de cañón
+  if (r < 0.07)  return "calota";    // 4%   CALOTA (bolón)
+  if (r < 0.10)  return "onix";      // 3%   negra con raya amarilla
+  if (r < 0.18)  return "meteorito"; // 8%
+  if (r < 0.32)  return "rapida";    // 14%  rápidas
+  if (r < 0.52)  return "especial";  // 20%
+  return "comun";                    // 48%
+}
+function nuevaRonda() {
+  const cantidad = Math.min(8 + estado.ronda * 2, 24);
+  canicas = [];
+  let intentos = 0;
+  while (canicas.length < cantidad && intentos < 3000) {
+    intentos++;
+    const ang = Math.random() * Math.PI * 2;
+    const dist = Math.sqrt(Math.random()) * (CIRCULO.r - 42);
+    const x = CIRCULO.x + Math.cos(ang) * dist;
+    const y = CIRCULO.y + Math.sin(ang) * dist;
+    const tipo = tipoAlAzar(), radio = TIPOS[tipo].radio;
+    if (Math.hypot(x - CIRCULO.x, y - CIRCULO.y) > CIRCULO.r - radio - 8) continue;
+    if (canicas.some(c => Math.hypot(c.x - x, c.y - y) < c.r + radio + 5)) continue;
+    canicas.push({ x, y, vx: 0, vy: 0, r: radio, masa: TIPOS[tipo].masa, tipo,
+                   color: PALETA[Math.floor(Math.random() * PALETA.length)] });
+  }
+  tiros = canicas.length + 6;
+  reiniciarTiradora();
+  fase = "apuntando";
+  mensaje(`Ronda ${estado.ronda}: saca las ${canicas.length} canicas del círculo. Tienes ${tiros} tiros.` +
+          (multiplicador() > 1 ? ` Cada una vale x${fmt(multiplicador())} en tu colección.` : ""));
+  actualizarHud();
+}
+function reiniciarTiradora() {
+  const tipo = estado.equipada;
+  tiradora = {
+    x: INICIO_TIRADORA.x, y: INICIO_TIRADORA.y, vx: 0, vy: 0,
+    r: tipo ? Math.max(13, TIPOS[tipo].radio + 3) : 18,
+    masa: tipo ? TIPOS[tipo].masa + 0.7 : 1.7,
+    tipo: tipo || "comun", esTiradora: true
+  };
+}
+function nombreEquipada() {
+  if (estado.equipada) return TIPOS[estado.equipada].etiqueta;
+  const c = COLORES_TIRADORA[estado.color];
+  return c ? c.nombre + " (inicial)" : "—";
+}
+function mensaje(t) { document.getElementById("mensaje").textContent = t; }
+
+function actualizarHud() {
+  const c = COLORES_TIRADORA[estado.color];
+  const btnV = document.getElementById("btnVive");
+  if (btnV) {
+    const total = totalColeccion();
+    btnV.textContent = total >= MINIMO_VIVE_O_MUERE
+      ? "💀 Vive o muere"
+      : `🔒 Vive o muere (${total}/${MINIMO_VIVE_O_MUERE})`;
+  }
+  document.getElementById("hud").innerHTML =
+    `<span class="chip">🎯 Tu canica: <b>${nombreEquipada()}</b></span>` +
+    `<span class="chip">🔮 Colección: <b>${fmt(totalColeccion())} / ${fmt(LIMITE_COLECCION)}</b></span>` +
+    `<span class="chip">⭐ Puntos: <b>${fmt(estado.puntos)}</b></span>` +
+    (multiplicador() > 1 ? `<span class="chip">✖️ Cada canica vale: <b>x${fmt(multiplicador())}</b></span>` : "") +
+    `<span class="chip">☄️ Meteorito: <b>${fmt(estado.coleccion.meteorito)}</b></span>` +
+    `<span class="chip">🌌 Aurora: <b>${fmt(estado.coleccion.aurora)}</b></span>` +
+    `<span class="chip">🟠 Calotas: <b>${fmt(estado.coleccion.calota)}</b></span>` +
+    (modo === "clasico"
+      ? `<span class="chip">⭕ Ronda: <b>${estado.ronda}</b></span><span class="chip">🎯 Tiros: <b>${tiros}</b></span>`
+      : `<span class="chip">💀 Vivas: <b>${viveCanicas.filter(v => v.viva).length}</b></span>`);
+}
+
+// Física
+function pasoFisica(dt) {
+  const todas = [tiradora, ...canicas];
+  for (const c of todas) {
+    c.x += c.vx * dt; c.y += c.vy * dt;
+    const friccion = Math.exp(-1.15 * dt);
+    c.vx *= friccion; c.vy *= friccion;
+    if (c.x < c.r)     { c.x = c.r;     c.vx = Math.abs(c.vx) * 0.82; }
+    if (c.x > W - c.r) { c.x = W - c.r; c.vx = -Math.abs(c.vx) * 0.82; }
+    if (c.y < c.r)     { c.y = c.r;     c.vy = Math.abs(c.vy) * 0.82; }
+    if (c.y > H - c.r) { c.y = H - c.r; c.vy = -Math.abs(c.vy) * 0.82; }
+  }
+  for (let i = 0; i < todas.length; i++) {
+    for (let j = i + 1; j < todas.length; j++) {
+      const a = todas[i], b = todas[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy), min = a.r + b.r;
+      if (dist === 0 || dist >= min) continue;
+      const nx = dx / dist, ny = dy / dist, traslape = (min - dist) / 2;
+      a.x -= nx * traslape; a.y -= ny * traslape;
+      b.x += nx * traslape; b.y += ny * traslape;
+      const ma = a.masa || 1, mb = b.masa || 1;
+      const impulso = 2 * ((a.vx - b.vx) * nx + (a.vy - b.vy) * ny) / (ma + mb);
+      a.vx -= impulso * mb * nx; a.vy -= impulso * mb * ny;
+      b.vx += impulso * ma * nx; b.vy += impulso * ma * ny;
+      // Las rápidas salen disparadas: al chocar ganan velocidad extra.
+      for (const c of [a, b]) {
+        if (c.tipo === "rapida") { c.vx *= 1.35; c.vy *= 1.35; }
+      }
+      if (Math.abs(impulso) > 60) pop(420 + Math.random() * 260, 0.07);
+    }
+  }
+}
+function velocidadMaxima() {
+  return Math.max(0, ...[tiradora, ...canicas].map(c => Math.hypot(c.vx, c.vy)));
+}
+function terminarTiro() {
+  const fuera = canicas.filter(c => Math.hypot(c.x - CIRCULO.x, c.y - CIRCULO.y) > CIRCULO.r + 4);
+  canicas = canicas.filter(c => !fuera.includes(c));
+  let ganadas = [], sumadas = 0;
+  for (const c of fuera) {
+    const cantidad = Math.min(multiplicador(), Math.max(0, LIMITE_COLECCION - totalColeccion()));
+    estado.coleccion[c.tipo] += cantidad;
+    estado.puntos += TIPOS[c.tipo].puntos * cantidad;
+    sumadas += cantidad;
+    ganadas.push(TIPOS[c.tipo].etiqueta);
+  }
+  const tiradoraDentro = Math.hypot(tiradora.x - CIRCULO.x, tiradora.y - CIRCULO.y) < CIRCULO.r;
+
+  if (!canicas.length) {
+    estado.mejorRonda = Math.max(estado.mejorRonda, estado.ronda);
+    estado.ronda++;
+    guardar();
+    mensaje(`🏆 ¡Círculo limpio! Coleccionaste ${ganadas.length} en el último tiro. Siguiente ronda en 2 segundos...`);
+    pop(880, 0.16); fase = "finRonda";
+    setTimeout(() => { if (modo === "clasico") nuevaRonda(); }, 2000);
+  } else if (tiros <= 0) {
+    mensaje(`😵 Se acabaron los tiros y quedaron ${canicas.length} en el círculo. Otra vez la ronda ${estado.ronda}...`);
+    fase = "finRonda";
+    setTimeout(() => { if (modo === "clasico") nuevaRonda(); }, 2200);
+  } else {
+    if (ganadas.length) {
+      mensaje(`✅ ¡Sacaste ${ganadas.length}! (${ganadas.join(", ")}) +${fmt(sumadas)} a tu colección: ${fmt(totalColeccion())}`);
+      pop(740, 0.14);
+    } else {
+      mensaje(tiradoraDentro ? "Tu tiradora se quedó dentro del círculo, pero regresa contigo. ¡Otra vez!"
+                             : "Nada salió esta vez. ¡Otra vez!");
+    }
+    reiniciarTiradora();
+    fase = "apuntando";
+  }
+  if (totalColeccion() >= MINIMO_VIVE_O_MUERE && !estado.viveDesbloqueado) {
+    estado.viveDesbloqueado = true;
+    mensaje("🔓 ¡Llegaste a 80 canicas! Vive o muere quedó DESBLOQUEADO. 💀");
+    pop(990, 0.16);
+  }
+  if (totalColeccion() >= LIMITE_COLECCION) {
+    mensaje("👑 ¡999,999,999 CANICAS! Llegaste al límite máximo. Eres el rey absoluto de las caniquitas.");
+  }
+  guardar(); actualizarHud();
+}
+
+// ---------- Vive o muere ----------
+let viveCanicas = [];
+function nuevaPartidaVive() {
+  viveCanicas = [];
+  const cols = 8, filas = 5, total = cols * filas; // 40 entran, 10 salen
+  for (let i = 0; i < total; i++) {
+    const col = i % cols, fila = Math.floor(i / cols);
+    const tipo = tipoAlAzar();
+    viveCanicas.push({
+      x: 150 + col * 95 + (Math.random() * 16 - 8),
+      y: 120 + fila * 95 + (Math.random() * 16 - 8),
+      r: Math.min(34, TIPOS[tipo].radio + 12), viva: true, tipo,
+      color: PALETA[Math.floor(Math.random() * PALETA.length)],
+      muerte: 0
+    });
+  }
+  document.getElementById("btnAgarrar").disabled = false;
+  mensaje("💀 Vive o muere: 40 canicas en la cama. Agarra una al azar... esa muere. Sin inmunidad para nadie.");
+  actualizarHud();
+}
+function agarrarAlAzar() {
+  const vivas = viveCanicas.filter(v => v.viva);
+  if (vivas.length <= 10) return;
+  const victima = vivas[Math.floor(Math.random() * vivas.length)];
+  victima.viva = false; victima.muerte = performance.now();
+  pop(180, 0.15);
+  const quedan = vivas.length - 1;
+  if (quedan === 10) {
+    mensaje("🏆 ¡Quedan las 10 ganadoras! Sobrevivieron a Vive o muere.");
+    document.getElementById("btnAgarrar").disabled = true;
+    pop(880, 0.16);
+  } else {
+    mensaje(`💀 Murió una ${TIPOS[victima.tipo].etiqueta}. Quedan ${quedan} vivas...`);
+  }
+  actualizarHud();
+}
+
+// ---------- Dibujo ----------
+function dibujarCanica(x, y, r, colorBase, colorClaro, tipo, esTiradora, g = ctx) {
+  const grad = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.15, x, y, r);
+  if (tipo === "onix") {
+    grad.addColorStop(0, "#5a5a5a"); grad.addColorStop(0.5, "#1a1a1a"); grad.addColorStop(1, "#000");
+  } else if (tipo === "canon") {
+    grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.5, "#b9c0cc"); grad.addColorStop(1, "#5c6470");
+  } else if (tipo === "rapida") {
+    grad.addColorStop(0, "#d8fbff"); grad.addColorStop(0.5, "#19c8e8"); grad.addColorStop(1, "#0a5f9e");
+  } else if (tipo === "calota") {
+    grad.addColorStop(0, "#ffe9c9"); grad.addColorStop(0.5, colorBase); grad.addColorStop(1, "rgba(0,0,0,0.6)");
+  } else if (tipo === "meteorito") {
+    grad.addColorStop(0, "#8b93b8"); grad.addColorStop(0.55, "#3a3f5c"); grad.addColorStop(1, "#171a2c");
+  } else if (tipo === "aurora") {
+    grad.addColorStop(0, "#d8fff2"); grad.addColorStop(0.4, "#3fe0c5");
+    grad.addColorStop(0.75, "#7c5cff"); grad.addColorStop(1, "#1c2a6b");
+  } else {
+    grad.addColorStop(0, colorClaro || "#ffffff"); grad.addColorStop(0.45, colorBase); grad.addColorStop(1, "rgba(0,0,0,0.55)");
+  }
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = grad; g.fill();
+  // raya
+  g.save();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+  g.translate(x, y); g.rotate(-0.6);
+  g.fillStyle = (tipo === "especial" || tipo === "onix") ? "#ffd23f" : "rgba(255,255,255,0.75)";
+  g.fillRect(-r, -r * 0.22, r * 2, r * 0.44);
+  g.restore();
+  if (tipo === "meteorito" || tipo === "aurora") {
+    g.fillStyle = "rgba(255,255,255,0.9)";
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + x * 0.01;
+      g.fillRect(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, 2, 2);
+    }
+  }
+  // brillo
+  g.beginPath();
+  g.ellipse(x - r * 0.36, y - r * 0.44, r * 0.3, r * 0.18, -0.6, 0, Math.PI * 2);
+  g.fillStyle = "rgba(255,255,255,0.85)"; g.fill();
+  if (tipo === "rapida") {
+    g.font = `${Math.round(r * 1.1)}px system-ui`; g.textAlign = "center";
+    g.fillText("⚡", x, y + r * 0.42);
+  }
+  if (tipo === "calota") {
+    g.font = `${Math.round(r * 0.9)}px system-ui`; g.textAlign = "center";
+    g.fillText("👑", x, y - r - 4);
+  }
+  if (esTiradora) {
+    g.beginPath(); g.arc(x, y, r + 4, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,210,63,0.9)"; g.lineWidth = 2.5; g.stroke();
+  }
+}
+function dibujar() {
+  ctx.clearRect(0, 0, W, H);
+  if (modo === "clasico") {
+    // tierra del círculo
+    const g = ctx.createRadialGradient(CIRCULO.x, CIRCULO.y, 40, CIRCULO.x, CIRCULO.y, CIRCULO.r + 90);
+    g.addColorStop(0, "rgba(255,230,180,0.28)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.beginPath(); ctx.arc(CIRCULO.x, CIRCULO.y, CIRCULO.r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+    ctx.setLineDash([14, 9]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.font = "700 17px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("⭕ EL CÍRCULO", CIRCULO.x, CIRCULO.y - CIRCULO.r - 14);
+    for (const c of canicas) dibujarCanica(c.x, c.y, c.r, c.color, "#ffffff", c.tipo, false);
+    const col = COLORES_TIRADORA[estado.color] || COLORES_TIRADORA.azul;
+    if (estado.equipada) {
+      dibujarCanica(tiradora.x, tiradora.y, tiradora.r,
+                    INFO_TIPOS[estado.equipada].color, "#ffffff", estado.equipada, true);
+    } else {
+      dibujarCanica(tiradora.x, tiradora.y, tiradora.r, col.base, col.claro, "comun", true);
+    }
+    if (arrastre && fase === "apuntando") {
+      const dx = tiradora.x - arrastre.x, dy = tiradora.y - arrastre.y;
+      const fuerza = Math.min(Math.hypot(dx, dy), 230);
+      const ang = Math.atan2(dy, dx);
+      ctx.strokeStyle = "rgba(255,210,63,0.95)"; ctx.lineWidth = 4; ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(tiradora.x, tiradora.y);
+      ctx.lineTo(tiradora.x + Math.cos(ang) * (60 + fuerza), tiradora.y + Math.sin(ang) * (60 + fuerza));
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#ffd23f"; ctx.font = "800 18px system-ui";
+      ctx.fillText(`Fuerza ${Math.round(fuerza / 230 * 100)}%`, tiradora.x, tiradora.y + 46);
+    }
+  } else {
+    // la cama
+    ctx.fillStyle = "#33415e"; ctx.fillRect(60, 60, W - 120, H - 120);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 3;
+    ctx.strokeRect(60, 60, W - 120, H - 120);
+    ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.font = "700 19px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("🛏️ LA CAMA — VIVE O MUERE", W / 2, 42);
+    const quedan = viveCanicas.filter(v => v.viva).length;
+    for (const v of viveCanicas) {
+      if (v.viva) {
+        dibujarCanica(v.x, v.y, v.r, v.color, "#ffffff", v.tipo, false);
+        if (quedan === 10) {
+          ctx.beginPath(); ctx.arc(v.x, v.y, v.r + 5, 0, Math.PI * 2);
+          ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 3; ctx.stroke();
+          ctx.font = "20px system-ui"; ctx.fillText("👑", v.x, v.y - v.r - 10);
+        }
+      } else {
+        ctx.globalAlpha = 0.28;
+        dibujarCanica(v.x, v.y, v.r, "#666", "#999", "comun", false);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#ff3b30"; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(v.x - 14, v.y - 14); ctx.lineTo(v.x + 14, v.y + 14);
+        ctx.moveTo(v.x + 14, v.y - 14); ctx.lineTo(v.x - 14, v.y + 14);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+// ---------- Bucle ----------
+let ultimoTiempo = performance.now();
+function bucle(ahora) {
+  const dt = Math.min((ahora - ultimoTiempo) / 1000, 0.033);
+  ultimoTiempo = ahora;
+  if (modo === "clasico" && fase === "moviendo") {
+    pasoFisica(dt / 2); pasoFisica(dt / 2);
+    if (velocidadMaxima() < 9) {
+      if (!quietoDesde) quietoDesde = ahora;
+      if (ahora - quietoDesde > 450) { quietoDesde = 0; terminarTiro(); }
+    } else quietoDesde = 0;
+  }
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+
+// ---------- Controles ----------
+function posEnLienzo(e) {
+  const rect = lienzo.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) * W / rect.width,
+           y: (e.clientY - rect.top) * H / rect.height };
+}
+lienzo.addEventListener("pointerdown", e => {
+  if (modo !== "clasico" || fase !== "apuntando") return;
+  arrastre = posEnLienzo(e);
+  lienzo.setPointerCapture(e.pointerId);
+});
+lienzo.addEventListener("pointermove", e => { if (arrastre) arrastre = posEnLienzo(e); });
+lienzo.addEventListener("pointerup", () => {
+  if (!arrastre || modo !== "clasico" || fase !== "apuntando") { arrastre = null; return; }
+  const dx = tiradora.x - arrastre.x, dy = tiradora.y - arrastre.y;
+  const dist = Math.hypot(dx, dy);
+  arrastre = null;
+  if (dist < 18) return; // fue un toque, no un tiro
+  const fuerza = Math.min(dist, 230) / 230;
+  const velocidad = 260 + fuerza * 760;
+  tiradora.vx = dx / dist * velocidad;
+  tiradora.vy = dy / dist * velocidad;
+  tiros--; fase = "moviendo"; quietoDesde = 0;
+  pop(300, 0.1); actualizarHud();
+});
+lienzo.addEventListener("pointercancel", () => { arrastre = null; });
+
+// ---------- Modos y botones ----------
+const btnClasico = document.getElementById("btnClasico");
+const btnVive = document.getElementById("btnVive");
+function cambiarModo(nuevo) {
+  if (nuevo === "vive" && totalColeccion() < MINIMO_VIVE_O_MUERE) {
+    const faltan = MINIMO_VIVE_O_MUERE - totalColeccion();
+    mensaje(`🔒 Vive o muere está bloqueado: necesitas mínimo ${MINIMO_VIVE_O_MUERE} canicas en tu colección. ` +
+            `Tienes ${totalColeccion()}, te faltan ${faltan}. ¡A coleccionar en el clásico!`);
+    pop(160, 0.14);
+    return;
+  }
+  modo = nuevo;
+  btnClasico.className = nuevo === "clasico" ? "activo" : "ghost";
+  btnVive.className = nuevo === "vive" ? "activo" : "ghost";
+  document.getElementById("btnAgarrar").classList.toggle("oculto", nuevo !== "vive");
+  document.getElementById("btnReiniciarVive").classList.toggle("oculto", nuevo !== "vive");
+  document.getElementById("ayuda").innerHTML = nuevo === "clasico"
+    ? "<b>Modo clásico:</b> jala desde tu canica como resortera y suelta para tirar. " +
+      "Las canicas que salgan del círculo son tuyas. Hay de todo tipo: rápidas ⚡ que salen disparadas, meteorito (5), ónix negra con raya amarilla (8), CALOTA bolón gigante y pesada (10), bola de cañón (15) y aurora boreal (25). " +
+      "Tu tiradora siempre regresa contigo."
+    : "<b>Vive o muere:</b> tu invento. 40 canicas en la cama, agarras una al azar y esa muere, " +
+      "sin inmunidad para nadie, hasta que queden 10 ganadoras.";
+  if (nuevo === "vive" && !viveCanicas.length) nuevaPartidaVive();
+  if (nuevo === "clasico" && fase !== "moviendo") nuevaRonda();
+  actualizarHud();
+}
+btnClasico.addEventListener("click", () => cambiarModo("clasico"));
+btnVive.addEventListener("click", () => cambiarModo("vive"));
+document.getElementById("btnAgarrar").addEventListener("click", agarrarAlAzar);
+document.getElementById("btnReiniciarVive").addEventListener("click", nuevaPartidaVive);
+document.getElementById("btnBorrar").addEventListener("click", () => {
+  if (!confirm("¿Borrar tu canica escogida, tu colección y tus puntos?")) return;
+  try { localStorage.removeItem("canicas-progreso"); } catch (e) {}
+  location.reload();
+});
+
+// ---------- Libro de canicas ----------
+let detalleActual = null; // null | "inicial" | tipo
+function abrirLibro() {
+  document.getElementById("vistaJuego").classList.add("oculto");
+  document.getElementById("libro").classList.remove("oculto");
+  renderLibro();
+  window.scrollTo({ top: 0 });
+}
+function cerrarLibro() {
+  document.getElementById("libro").classList.add("oculto");
+  document.getElementById("vistaJuego").classList.remove("oculto");
+  if (modo === "clasico" && fase !== "moviendo") reiniciarTiradora();
+  actualizarHud();
+}
+function miniCanica(tipo, colorBase, colorClaro) {
+  const c = document.createElement("canvas");
+  c.width = 96; c.height = 96;
+  c.style.cssText = "background:none;border:none;box-shadow:none;width:76px;height:auto";
+  dibujarCanica(48, 54, tipo === "calota" ? 34 : 28, colorBase, colorClaro, tipo, false, c.getContext("2d"));
+  return c;
+}
+function renderLibro() {
+  const rejilla = document.getElementById("rejilla");
+  rejilla.innerHTML = "";
+  // Tu canica inicial siempre esta en el libro
+  const col = COLORES_TIRADORA[estado.color];
+  if (col) {
+    rejilla.appendChild(tarjetaLibro({
+      id: "inicial", nombre: "Tu canica " + col.nombre, cantidad: 1,
+      equipada: !estado.equipada, bloqueada: false,
+      lienzo: miniCanica("comun", col.base, col.claro)
+    }));
+  }
+  for (const tipo of Object.keys(TIPOS)) {
+    const cantidad = estado.coleccion[tipo] || 0;
+    rejilla.appendChild(tarjetaLibro({
+      id: tipo, nombre: TIPOS[tipo].etiqueta, cantidad,
+      equipada: estado.equipada === tipo, bloqueada: cantidad === 0,
+      lienzo: miniCanica(tipo, INFO_TIPOS[tipo].color, "#ffffff")
+    }));
+  }
+  if (detalleActual) mostrarDetalle(detalleActual);
+}
+function tarjetaLibro({ id, nombre, cantidad, equipada, bloqueada, lienzo }) {
+  const b = document.createElement("button");
+  b.className = "tarjeta" + (equipada ? " equipada" : "") + (bloqueada ? " bloqueada" : "");
+  b.appendChild(lienzo);
+  const n = document.createElement("span"); n.className = "nombre";
+  n.textContent = bloqueada ? "??? " + nombre : nombre;
+  const c = document.createElement("span"); c.className = "cantidad";
+  c.textContent = bloqueada ? "Todavía no tienes" : "x " + fmt(cantidad);
+  b.append(n, c);
+  if (equipada) {
+    const sello = document.createElement("span"); sello.className = "sello";
+    sello.textContent = "🎯 EQUIPADA"; b.appendChild(sello);
+  }
+  b.addEventListener("click", () => mostrarDetalle(id));
+  return b;
+}
+function mostrarDetalle(id) {
+  detalleActual = id;
+  const detalle = document.getElementById("detalle");
+  detalle.classList.remove("oculto");
+  detalle.innerHTML = "";
+  let nombre, desc, datos, lienzo, puedeEquipar, yaEquipada;
+  if (id === "inicial") {
+    const col = COLORES_TIRADORA[estado.color];
+    nombre = "Tu canica " + col.nombre;
+    desc = "La que escogiste al principio entre azul, roja y verde. Solo podías escoger 1, y escogiste esta. Es tu tiradora original.";
+    datos = "Tamaño normal · Peso normal · Siempre tuya";
+    lienzo = miniCanica("comun", col.base, col.claro);
+    puedeEquipar = true; yaEquipada = !estado.equipada;
+  } else {
+    const t = TIPOS[id], info = INFO_TIPOS[id], cantidad = estado.coleccion[id] || 0;
+    nombre = t.etiqueta;
+    desc = info.desc;
+    datos = `${info.rareza} · Vale ${t.puntos} puntos · Tienes x ${fmt(cantidad)}`;
+    lienzo = miniCanica(id, info.color, "#ffffff");
+    puedeEquipar = cantidad > 0; yaEquipada = estado.equipada === id;
+  }
+  lienzo.style.width = "120px";
+  const infoDiv = document.createElement("div"); infoDiv.className = "info";
+  const h = document.createElement("h3"); h.textContent = nombre;
+  const p1 = document.createElement("p"); p1.textContent = desc;
+  const p2 = document.createElement("p"); p2.innerHTML = "<b>" + datos + "</b>";
+  const btn = document.createElement("button"); btn.id = "btnEquipar";
+  if (yaEquipada) { btn.textContent = "🎯 Ya es tu canica"; btn.disabled = true; }
+  else if (!puedeEquipar) { btn.textContent = "🔒 Primero consigue una"; btn.disabled = true; }
+  else {
+    btn.textContent = "¿Equipar?";
+    btn.addEventListener("click", () => {
+      estado.equipada = id === "inicial" ? null : id;
+      guardar(); pop(880, 0.16);
+      reiniciarTiradora(); actualizarHud(); renderLibro();
+    });
+  }
+  infoDiv.append(h, p1, p2, btn);
+  detalle.append(lienzo, infoDiv);
+  detalle.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+document.getElementById("btnLibro").addEventListener("click", abrirLibro);
+document.getElementById("btnVolver").addEventListener("click", cerrarLibro);
+
+// ---------- Elección inicial ----------
+const eleccion = document.getElementById("eleccion");
+document.querySelectorAll(".canicaOpcion").forEach(btn => {
+  btn.addEventListener("click", () => {
+    estado.color = btn.dataset.color;
+    guardar();
+    eleccion.classList.remove("visible");
+    pop(660, 0.15);
+    cambiarModo("clasico"); // directo al clásico a tirar y coleccionar
+  });
+});
+if (!estado.color) {
+  eleccion.classList.add("visible");
+  reiniciarTiradora();
+} else {
+  nuevaRonda();
+}
+actualizarHud();
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>
